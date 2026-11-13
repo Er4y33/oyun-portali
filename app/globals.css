@@ -1,26 +1,14 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Sınıf tabanlı koyu tema.
+ * Ders notu Tailwind v3'e göre: tailwind.config.js içinde darkMode: "class".
+ * Bu proje Tailwind v4 kullanıyor; v4'te yapılandırma dosyası yok, aynı ayar CSS'te yapılır:
+ * dark: sınıfları artık işletim sisteminin temasına değil, <html>'deki "dark" sınıfına bakar.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }
