@@ -45,7 +45,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: temaBetigi }} />
+        {/* suppressHydrationWarning: tarayıcı eklentileri (ör. reklam engelleyiciler) <head>'e kendi betiklerini ekleyebiliyor;
+            React bu betiği onlarla karşılaştırıp yanlış alarm vermesin. Betik zaten sayfa yüklenirken bir kez çalışır. */}
+        <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: temaBetigi }} />
       </head>
       <body className="flex min-h-full flex-col bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
         <TemaSaglayici>
