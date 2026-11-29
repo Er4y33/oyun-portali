@@ -1,10 +1,11 @@
 import Link from "next/link";
 import OyunKarti from "./components/OyunKarti";
-import { OYUNLAR } from "@/lib/oyunlar";
+import { oyunlariGetir } from "@/lib/oyunlar";
 
 /** Ana sayfa (sunucu bileşeni): tanıtım ve ilk oyunlar. Menü artık ortak layout'ta (app/layout.tsx). */
-export default function Home() {
-  const hazirOyunSayisi = OYUNLAR.filter((oyun) => oyun.durum === "hazir").length;
+export default async function Home() {
+  const oyunlar = await oyunlariGetir();
+  const hazirOyunSayisi = oyunlar.filter((oyun) => oyun.durum === "hazir").length;
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-12 sm:px-6 sm:py-16">
@@ -14,7 +15,7 @@ export default function Home() {
           Web Programlama dersi için hazırlanan küçük tarayıcı oyunları.{" "}
           {hazirOyunSayisi === 0
             ? "Oyunlar haftalar içinde tek tek eklenecek."
-            : `${OYUNLAR.length} oyundan ${hazirOyunSayisi} tanesi oynanabilir.`}
+            : `${oyunlar.length} oyundan ${hazirOyunSayisi} tanesi oynanabilir.`}
         </p>
         <Link
           href="/oyunlar"
@@ -25,8 +26,8 @@ export default function Home() {
       </section>
 
       <ul className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {OYUNLAR.slice(0, 2).map((oyun) => (
-          <li key={oyun.ad}>
+        {oyunlar.slice(0, 2).map((oyun) => (
+          <li key={oyun.id}>
             <OyunKarti oyun={oyun} />
           </li>
         ))}

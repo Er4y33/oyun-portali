@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Oyun } from "@/lib/oyunlar";
 import { BegeniButonu } from "./BegeniButonu";
 
@@ -23,7 +24,12 @@ export default function OyunKarti({ oyun }: { oyun: Oyun }) {
           {hazir ? "Hazır" : "Yakında"}
         </span>
       </div>
-      <h2 className="mt-3 text-lg font-semibold text-zinc-900 dark:text-white">{oyun.ad}</h2>
+      <h2 className="mt-3 text-lg font-semibold text-zinc-900 dark:text-white">
+        {/* Başlık detay sayfasına gider; kartın tamamı bağlantı değil, çünkü içinde beğeni düğmesi var */}
+        <Link href={`/oyunlar/${oyun.id}`} className="hover:text-indigo-600 dark:hover:text-indigo-400">
+          {oyun.ad}
+        </Link>
+      </h2>
       <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">Tür: {oyun.tur}</p>
       <p className="mt-2 flex-1 text-sm text-zinc-600 dark:text-zinc-400">{oyun.aciklama}</p>
       <div className="mt-4">

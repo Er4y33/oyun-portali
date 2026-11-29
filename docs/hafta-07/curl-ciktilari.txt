@@ -1,0 +1,26 @@
+$ curl -X POST http://localhost:3000/api/oyunlar -H "Content-Type: application/json" -d '{"ad":"Zindan Ustası","tur":"RPG","aciklama":"Zindanları keşfet."}' -i
+HTTP/1.1 201 Created
+content-type: application/json
+
+{"id":5,"emoji":"🎮","durum":"yakinda","ad":"Zindan Ustası","tur":"RPG","aciklama":"Zindanları keşfet."}
+
+
+# Eksik alan → 400 beklenir
+$ curl -i -X POST http://localhost:3000/api/oyunlar -H "Content-Type: application/json" -d '{"tur":"RPG"}'
+HTTP/1.1 400 Bad Request
+content-type: application/json
+
+{"hata":"ad ve tur zorunludur"}
+
+
+# Olmayan oyun → 404 beklenir
+$ curl -i http://localhost:3000/api/oyunlar/99
+HTTP/1.1 404 Not Found
+content-type: application/json
+
+{"hata":"Oyun bulunamadı"}
+
+
+# Tür filtresi
+$ curl "http://localhost:3000/api/oyunlar?tur=RPG"
+[{"id":5,"emoji":"🎮","durum":"yakinda","ad":"Zindan Ustası","tur":"RPG","aciklama":"Zindanları keşfet."}]
