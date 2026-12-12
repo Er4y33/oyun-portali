@@ -52,8 +52,38 @@ Web Programlama dersi haftalık uygulamaları.
   curl "http://localhost:3000/api/oyunlar?tur=Bulmaca"
   curl -i http://localhost:3000/api/oyunlar/99   # 404
   curl -i -X POST http://localhost:3000/api/oyunlar \
-    -H "Content-Type: application/json" \
-    -d '{"ad":"Zindan Ustası","tur":"RPG","aciklama":"Zindanları keşfet."}'   # 201
+    -H "Content-Type: application/json" -H "x-api-anahtari: gizli-anahtar-123" \
+    -d '{"ad":"Zindan Ustası","tur":"RPG","aciklama":"Zindanları keşfet."}'   # 201 (11. haftadan beri anahtar gerekli)
+  ```
+
+- **11. Hafta:** Next.js ile back-end: görev (quest) API'si
+  - `lib/gorevler.ts`: görev veri katmanı (bellekte, `globalThis`); en üstte `import "server-only"`, istemci bileşenine import edilirse proje derlenmez
+  - `lib/semalar.ts`: Zod 4 şemaları. Oluşturma (varsayılanlı), güncelleme (`partial()`, varsayılansız), liste sorgusu ve teslim için `TamamlaSemasi`. Aynı şema hem API'de hem Server Action'da kullanılır
+  - `lib/api.ts`: tek biçimli hata yanıtı `{ hata: { mesaj, ayrinti? } }`, `dogrulamaHatasi`, bozuk JSON için `govdeOku`, `idOku`
+  - `app/api/gorevler/route.ts`: `GET` (liste, `?zorluk=&aktif=` filtresi; geçersiz filtre → 400) ve `POST` (201 + `Location` başlığı)
+  - `app/api/gorevler/[id]/route.ts`: `GET` (200/400/404), `PATCH` (yalnızca gönderilen alanlar), `DELETE` (204, gövdesiz)
+  - `app/gorevler/actions.ts` + `app/gorevler/yeni/GorevFormu.tsx`: `useActionState` ile Server Action; hatalar her alanın altında gösterilir, yazılanlar silinmez, kaydedilirken düğme "Kaydediliyor…" olur; başarıda `revalidatePath` + `redirect`
+  - `app/gorevler/page.tsx`: görev listesi, `/gorevler/yeni` bağlantısı
+  - `proxy.ts`: `/api` altındaki yazma isteklerinde (POST, PATCH, DELETE) `x-api-anahtari` başlığı ister; okuma (GET) herkese açık. Anahtar `.env.local`'daki `API_ANAHTARI`'ndan okunur (Git'e girmez)
+  - **Teslim:** `app/api/gorevler/[id]/tamamla/route.ts`, `POST /api/gorevler/[id]/tamamla`, gövde `{ "oyuncu": "ayse" }`
+    - Gövde Zod ile doğrulanır; boş ya da yalnızca boşluktan oluşan oyuncu adı → 400
+    - Görev yoksa 404, görev pasifse 409
+    - Başarıda `{ oyuncu, kazanilanXp }`. XP görevin kaydından gelir; istemci gövdede `xp` gönderse bile dikkate alınmaz (curl çıktısında denendi)
+  - Ekran görüntüleri ve curl çıktıları: `docs/hafta-11/`. `form-hatalari.png` (boş form, alan alan hata), `gorev-listesi.png` (form ile eklenen görev), `curl-1.png` ve `curl-2.png` (terminalde 200/401/400/200/404), `curl-ciktilari.txt` (ders notundaki testler, teslim ucunun 200/400/401/404/409 durumları, silme, geçersiz filtre/id/JSON)
+  - **Ders notundan farklar:**
+    - `proxy.ts`: ders notundaki koşul `anahtar !== process.env.API_ANAHTARI`, `.env.local` yoksa `undefined !== undefined` → yanlış olduğu için anahtarsız yazma isteğini geçiriyordu. Anahtar tanımlı değilse de istek reddedilecek şekilde düzeltildi
+    - Proxy bütün `/api` yollarında çalıştığı için 7. haftadaki `POST /api/oyunlar` da artık anahtar istiyor (anahtarsız → 401). Aşağıdaki örnek buna göre güncellendi
+    - Formda zorluk alanının altına da hata mesajı eklendi (ders notunda yalnızca başlık, açıklama ve XP'de vardı)
+    - Renkler projenin 6. haftadaki paletine uyduruldu (`slate` yerine `zinc`, açık temada gri kenarlıklar)
+    - 7. haftadaki puan sistemiyle birleştirme (isteğe bağlı) yapılmadı: bu depoda 7. haftanın skor/liderlik örneği yok
+
+  **Denemek için:** proje köküne `.env.local` dosyası oluşturup içine `API_ANAHTARI=gizli-anahtar-123` yazın, sunucuyu yeniden başlatın:
+
+  ```bash
+  curl -i "http://localhost:3000/api/gorevler?zorluk=zor"
+  curl -i -X POST http://localhost:3000/api/gorevler/2/tamamla \
+    -H "Content-Type: application/json" -H "x-api-anahtari: gizli-anahtar-123" \
+    -d '{"oyuncu":"ayse"}'   # 200 {"oyuncu":"ayse","kazanilanXp":50}
   ```
 
 > **Not:** 4. ve 5. haftanın ders notları depoya eklenmedi. 6. haftanın ihtiyaç duyduğu tema context'i (4. hafta konusu) ve `/oyunlar` sayfası (5. hafta konusu) bu haftada eklendi.
