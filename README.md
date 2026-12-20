@@ -56,6 +56,26 @@ Web Programlama dersi haftalık uygulamaları.
     -d '{"ad":"Zindan Ustası","tur":"RPG","aciklama":"Zindanları keşfet."}'   # 201 (11. haftadan beri anahtar gerekli)
   ```
 
+- **9. Hafta:** İlişkisel veritabanı ve PostgreSQL: oyun platformu veri modeli + envanter
+  - `docs/hafta-09/sema.sql`: ders notundaki 5 tablo (`oyuncular`, `oyunlar`, `skorlar`, `rozetler`, `oyuncu_rozetleri`) ve teslim için 2 tablo: `itemlar`, `envanter`
+  - `docs/hafta-09/ornek-veri.sql`: ders notundaki örnek veri + 3 item ve 4 envanter satırı
+  - `docs/hafta-09/kisit-testleri.sql`: her biri hata vermesi gereken 9 komut (ders notundaki 4 + envanter için 5)
+  - `docs/hafta-09/cikti.txt`: üç dosyanın çalıştırılmış çıktısı; her kısıt testinin PostgreSQL hata mesajı
+  - `docs/hafta-09/er-diyagrami.md`: Mermaid ER diyagramı (7 tablo, 6 ilişki; GitHub'da çizilmiş görünür)
+  - **Teslim: envanter tasarımı**
+
+    | Karar | Neden |
+    |---|---|
+    | **İlişki türü: çoka-çok (N:M)** | Bir oyuncu birçok item'a sahip olabilir, bir item'a birçok oyuncu sahip olabilir. Çoka-çok ilişki doğrudan kurulamadığı için `envanter` ara tablosu onu iki bire-çok ilişkiye böler: `oyuncular 1:N envanter` ve `itemlar 1:N envanter`. Ara tablo ilişkinin kendi bilgisini de taşır: `adet` |
+    | `PRIMARY KEY (oyuncu_id, item_id)` | Bileşik anahtar: aynı item bir oyuncunun envanterinde iki ayrı satır olamaz. Aynı item tekrar alınınca yeni satır değil, `ON CONFLICT ... DO UPDATE` ile adet artar (`ornek-veri.sql`) |
+    | `adet integer CHECK (adet >= 0)` | Adet negatif olamaz. 0 geçerli: item kullanılıp bitti ama "daha önce sahipti" bilgisi kalır |
+    | `fiyat numeric(10,2) CHECK (fiyat >= 0)` | Para kesin ondalık ister; `real`/`double precision` yuvarlama hatası yapar (ders notu, veri tipleri) |
+    | `itemlar.ad UNIQUE` | Mağazada aynı adla iki item olmaz |
+    | `oyuncu_id ... ON DELETE CASCADE` | Hesabını silen oyuncunun envanteri de silinir |
+    | `item_id ... ON DELETE RESTRICT` | Birinin envanterinde duran item mağazadan silinemez (`cikti.txt`'deki son test) |
+  - **Çalıştırma (psql):** `CREATE DATABASE oyun_platformu;` → `\c oyun_platformu` → `\i sema.sql` → `\i ornek-veri.sql` → `\i kisit-testleri.sql`
+  - **Ders notundan fark:** `cikti.txt`, PostgreSQL'in tarayıcıda ve Node.js'te çalışan sürümü PGlite (PostgreSQL 19) ile üretildi. Ders notundaki Docker'da `postgres:18` ile aynı SQL aynı sonucu verir. Tabloları birleştiren sorgular (`JOIN`) ders notunda 10. haftaya bırakıldığı için sorgular tek tablodan
+
 - **11. Hafta:** Next.js ile back-end: görev (quest) API'si
   - `lib/gorevler.ts`: görev veri katmanı (bellekte, `globalThis`); en üstte `import "server-only"`, istemci bileşenine import edilirse proje derlenmez
   - `lib/semalar.ts`: Zod 4 şemaları. Oluşturma (varsayılanlı), güncelleme (`partial()`, varsayılansız), liste sorgusu ve teslim için `TamamlaSemasi`. Aynı şema hem API'de hem Server Action'da kullanılır
@@ -101,4 +121,4 @@ Tarayıcıda `http://localhost:3000` adresini açın.
 
 Qadro, oyunlaştırılmış spor eşleştirme uygulaması:
 - Depo: https://github.com/Er4y33/qadro
-- Canlı site: https://qadro-three.vercel.app
+- Canlı site: https://qadro-three.vercel.app
