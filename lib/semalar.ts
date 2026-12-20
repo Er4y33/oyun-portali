@@ -38,7 +38,28 @@ export const ListeSorgusu = z.object({
     .optional(),
 });
 
-// Teslim: POST /api/gorevler/[id]/tamamla gövdesi { "oyuncu": "ayse" }
-export const TamamlaSemasi = z.object({
-  oyuncu: z.string({ error: "Oyuncu adı gerekli" }).trim().min(1, "Oyuncu adı boş olamaz").max(30, "Oyuncu adı en fazla 30 karakter olabilir"),
+// 12. hafta: POST /api/gorevler/[id]/tamamla artık gövde istemiyor; oyuncu oturumdan gelir (eski TamamlaSemasi kaldırıldı)
+
+// Hesap şemaları (12. hafta). E-posta küçük harfe çevrilir: Ayse@Ornek.com ile ayse@ornek.com aynı hesaptır.
+// Parola ise kırpılmaz ve değiştirilmez.
+const Eposta = z.string().trim().toLowerCase().pipe(z.email("Geçerli bir e-posta girin"));
+
+export const KayitSemasi = z.object({
+  ad: z.string().trim().min(2, "Ad en az 2 karakter olmalı").max(30, "Ad en fazla 30 karakter olabilir"),
+  eposta: Eposta,
+  parola: z
+    .string()
+    .min(8, "Parola en az 8 karakter olmalı")
+    .regex(/[a-zA-Z]/, "Parola en az bir harf içermeli")
+    .regex(/[0-9]/, "Parola en az bir rakam içermeli"),
+});
+
+export const GirisSemasi = z.object({
+  eposta: Eposta,
+  parola: z.string().min(1, "Parola gerekli"),
+});
+
+// Bonus: PATCH /api/kullanicilar/[id] gövdesi { "rol": "yonetici" }
+export const RolSemasi = z.object({
+  rol: z.enum(["oyuncu", "yonetici"], "Rol oyuncu veya yonetici olmalı"),
 });
