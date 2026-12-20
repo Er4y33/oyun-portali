@@ -1,0 +1,176 @@
+# 12. Hafta — curl çıktıları (npm run build && npm start)
+# Önce tarayıcıda /kayit ile iki hesap açıldı: hoca@ornek.edu.tr (YONETICI_EPOSTA → yönetici) ve ayse@ornek.com (oyuncu), parola: parola123
+# -c çerezi dosyaya kaydeder, -b sonraki isteklerde gönderir. Set-Cookie satırındaki imzalı değer kısaltıldı.
+
+## Ders notundaki testler
+
+$ curl -s -i -c oyuncu.txt -X POST http://localhost:3000/api/oturum -H 'Content-Type: application/json' -d '{"eposta":"ayse@ornek.com","parola":"parola123"}'
+HTTP/1.1 200 OK
+content-type: application/json
+set-cookie: oturum=eyJhbGciOi…(imzalı JWT); Path=/; Expires=Sun, 27 Dec 2026 11:32:34 GMT; Secure; HttpOnly; SameSite=lax
+
+{"id":2,"ad":"Ayşe","rol":"oyuncu"}
+
+
+$ curl -s -b oyuncu.txt http://localhost:3000/api/oturum
+{"id":2,"ad":"Ayşe","rol":"oyuncu"}
+
+
+$ curl -s -i -b oyuncu.txt -X POST http://localhost:3000/api/gorevler -H 'Content-Type: application/json' -d '{"baslik":"Boss yen","xp":100}'
+HTTP/1.1 403 Forbidden
+content-type: application/json
+
+{"hata":{"mesaj":"Bu işlem için yetkiniz yok"}}
+
+
+$ curl -s -i -X POST http://localhost:3000/api/gorevler -H 'Content-Type: application/json' -d '{"baslik":"Boss yen","xp":100}'
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+
+{"hata":{"mesaj":"Giriş yapmanız gerekiyor"}}
+
+
+$ curl -s -i -c yonetici.txt -X POST http://localhost:3000/api/oturum -H 'Content-Type: application/json' -d '{"eposta":"hoca@ornek.edu.tr","parola":"parola123"}'
+HTTP/1.1 200 OK
+content-type: application/json
+set-cookie: oturum=eyJhbGciOi…(imzalı JWT); Path=/; Expires=Sun, 27 Dec 2026 11:32:34 GMT; Secure; HttpOnly; SameSite=lax
+
+{"id":1,"ad":"Hoca","rol":"yonetici"}
+
+
+# Ders notundaki gövdeyle (zorluk yok) yönetici bile 400 alır: 11. haftanın şemasında zorluk zorunlu
+
+$ curl -s -i -b yonetici.txt -X POST http://localhost:3000/api/gorevler -H 'Content-Type: application/json' -d '{"baslik":"Boss yen","xp":100}'
+HTTP/1.1 400 Bad Request
+content-type: application/json
+
+{"hata":{"mesaj":"Geçersiz girdi","ayrinti":{"zorluk":["Zorluk kolay, orta veya zor olmalı"]}}}
+
+
+$ curl -s -i -b yonetici.txt -X POST http://localhost:3000/api/gorevler -H 'Content-Type: application/json' -d '{"baslik":"Boss yen","xp":100,"zorluk":"zor"}'
+HTTP/1.1 201 Created
+content-type: application/json
+location: /api/gorevler/4
+
+{"id":4,"baslik":"Boss yen","aciklama":"","xp":100,"zorluk":"zor","aktif":true}
+
+
+$ curl -s -i -X POST http://localhost:3000/api/oturum -H 'Content-Type: application/json' -d '{"eposta":"ayse@ornek.com","parola":"yanlis999"}'
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+
+{"hata":{"mesaj":"E-posta veya parola hatalı"}}
+
+
+## Ödev: POST /api/gorevler/[id]/tamamla oturuma bağlandı
+
+$ curl -s -i -X POST http://localhost:3000/api/gorevler/4/tamamla
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+
+{"hata":{"mesaj":"Giriş yapmanız gerekiyor"}}
+
+
+$ curl -s -i -b oyuncu.txt -X POST http://localhost:3000/api/gorevler/4/tamamla
+HTTP/1.1 200 OK
+content-type: application/json
+
+{"oyuncu":"Ayşe","kazanilanXp":100}
+
+
+$ curl -s -i -b oyuncu.txt -X POST http://localhost:3000/api/gorevler/4/tamamla
+HTTP/1.1 409 Conflict
+content-type: application/json
+
+{"hata":{"mesaj":"Bu görevi zaten tamamladın"}}
+
+
+$ curl -s -i -b yonetici.txt -X POST http://localhost:3000/api/gorevler/4/tamamla
+HTTP/1.1 200 OK
+content-type: application/json
+
+{"oyuncu":"Hoca","kazanilanXp":100}
+
+
+$ curl -s -i -b oyuncu.txt -X POST http://localhost:3000/api/gorevler/99/tamamla
+HTTP/1.1 404 Not Found
+content-type: application/json
+
+{"hata":{"mesaj":"Görev bulunamadı"}}
+
+
+$ curl -s -i -b yonetici.txt -X PATCH http://localhost:3000/api/gorevler/3 -H 'Content-Type: application/json' -d '{"aktif":false}'
+HTTP/1.1 200 OK
+content-type: application/json
+
+{"id":3,"baslik":"Boss yen","aciklama":"","xp":100,"zorluk":"kolay","aktif":false}
+
+
+$ curl -s -i -b oyuncu.txt -X POST http://localhost:3000/api/gorevler/3/tamamla
+HTTP/1.1 409 Conflict
+content-type: application/json
+
+{"hata":{"mesaj":"Pasif bir görev tamamlanamaz"}}
+
+
+## Bonus: PATCH /api/kullanicilar/[id] — rol değişince eski çerezle bile yeni rol geçerli
+
+$ curl -s -i -b oyuncu.txt -X PATCH http://localhost:3000/api/kullanicilar/2 -H 'Content-Type: application/json' -d '{"rol":"yonetici"}'
+HTTP/1.1 403 Forbidden
+content-type: application/json
+
+{"hata":{"mesaj":"Bu işlem için yetkiniz yok"}}
+
+
+$ curl -s -i -b yonetici.txt -X PATCH http://localhost:3000/api/kullanicilar/2 -H 'Content-Type: application/json' -d '{"rol":"yonetici"}'
+HTTP/1.1 200 OK
+content-type: application/json
+
+{"id":2,"ad":"Ayşe","rol":"yonetici"}
+
+
+# Ayşe yeniden giriş YAPMADI; oyuncu.txt'teki çerezde hâlâ "rol":"oyuncu" yazıyor. DAL rolü kayıttan okuduğu için:
+
+$ curl -s -b oyuncu.txt http://localhost:3000/api/oturum
+{"id":2,"ad":"Ayşe","rol":"yonetici"}
+
+
+$ curl -s -i -b oyuncu.txt -X POST http://localhost:3000/api/gorevler -H 'Content-Type: application/json' -d '{"baslik":"Yeni yönetici görevi","xp":20,"zorluk":"kolay"}'
+HTTP/1.1 201 Created
+content-type: application/json
+location: /api/gorevler/5
+
+{"id":5,"baslik":"Yeni yönetici görevi","aciklama":"","xp":20,"zorluk":"kolay","aktif":true}
+
+
+$ curl -s -i -b yonetici.txt -X PATCH http://localhost:3000/api/kullanicilar/2 -H 'Content-Type: application/json' -d '{"rol":"oyuncu"}'
+HTTP/1.1 200 OK
+content-type: application/json
+
+{"id":2,"ad":"Ayşe","rol":"oyuncu"}
+
+
+# Rol geri alındı; çerez yine aynı, ama artık yetki yok:
+
+$ curl -s -i -b oyuncu.txt -X DELETE http://localhost:3000/api/gorevler/5
+HTTP/1.1 403 Forbidden
+content-type: application/json
+
+{"hata":{"mesaj":"Bu işlem için yetkiniz yok"}}
+
+
+## Çıkış
+
+$ curl -s -i -b oyuncu.txt -c oyuncu.txt -X DELETE http://localhost:3000/api/oturum
+HTTP/1.1 204 No Content
+set-cookie: oturum=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT
+
+
+
+$ curl -s -i -b oyuncu.txt http://localhost:3000/api/oturum
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+
+{"hata":{"mesaj":"Giriş yapılmamış"}}
+
+
