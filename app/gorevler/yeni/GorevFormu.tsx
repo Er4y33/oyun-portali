@@ -44,6 +44,7 @@ export default function GorevFormu() {
       <label className="flex items-center gap-2">
         <input name="aktif" type="checkbox" defaultChecked /> Aktif
       </label>
+      {durum.mesaj && <p className="text-sm text-red-600 dark:text-red-400">{durum.mesaj}</p>}
       <button disabled={bekliyor} className="bg-blue-600 text-white p-2 rounded disabled:opacity-50">
         {bekliyor ? "Kaydediliyor…" : "Görevi ekle"}
       </button>

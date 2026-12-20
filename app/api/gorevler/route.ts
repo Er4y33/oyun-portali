@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { gorevleriListele, gorevOlustur } from "@/lib/gorevler";
 import { GorevOlusturSemasi, ListeSorgusu } from "@/lib/semalar";
-import { dogrulamaHatasi, govdeOku, hata } from "@/lib/api";
+import { dogrulamaHatasi, govdeOku, hata, yetkiKontrol } from "@/lib/api";
 
 // GET /api/gorevler?zorluk=zor&aktif=true → 200, geçersiz filtre → 400
 export async function GET(request: NextRequest) {
@@ -12,8 +12,12 @@ export async function GET(request: NextRequest) {
   return Response.json(await gorevleriListele(sorgu.data));
 }
 
-// POST /api/gorevler → 201 + Location başlığı; bozuk JSON veya geçersiz girdi → 400 (anahtar yoksa proxy 401 döner)
+// POST /api/gorevler → 201 + Location başlığı; bozuk JSON veya geçersiz girdi → 400
+// 12. hafta: yalnızca yönetici (giriş yok → 401, oyuncu → 403). 11. haftadaki API anahtarının yerini oturum ve rol aldı.
 export async function POST(request: Request) {
+  const yetki = await yetkiKontrol("yonetici");
+  if ("yanit" in yetki) return yetki.yanit;
+
   const govde = await govdeOku(request);
   if (govde === undefined) return hata(400, "İstek gövdesi geçerli JSON olmalı");
 
