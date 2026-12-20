@@ -1,0 +1,129 @@
+# 11. Hafta — curl çıktıları (npm run build && npm start, .env.local: API_ANAHTARI=gizli-anahtar-123)
+
+## Ders notundaki testler
+
+$ curl -s -i "http://localhost:3000/api/gorevler?zorluk=zor"
+HTTP/1.1 200 OK
+content-type: application/json
+
+[{"id":2,"baslik":"Quiz ustası","aciklama":"Bir quizi hatasız bitir.","xp":50,"zorluk":"zor","aktif":true}]
+
+
+$ curl -s -i -X POST http://localhost:3000/api/gorevler -H 'Content-Type: application/json' -d '{"baslik":"Seri","xp":30,"zorluk":"orta"}'
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+
+{"hata":{"mesaj":"Geçerli bir API anahtarı gerekli"}}
+
+
+$ curl -s -i -X POST http://localhost:3000/api/gorevler -H 'Content-Type: application/json' -H 'x-api-anahtari: gizli-anahtar-123' -d '{"baslik":"Ab","xp":"çok","zorluk":"epik"}'
+HTTP/1.1 400 Bad Request
+content-type: application/json
+
+{"hata":{"mesaj":"Geçersiz girdi","ayrinti":{"baslik":["Başlık en az 3 karakter olmalı"],"xp":["XP bir sayı olmalı"],"zorluk":["Zorluk kolay, orta veya zor olmalı"]}}}
+
+
+$ curl -s -i -X POST http://localhost:3000/api/gorevler -H 'Content-Type: application/json' -H 'x-api-anahtari: gizli-anahtar-123' -d '{"baslik":"Yedi günlük seri","xp":100,"zorluk":"orta"}'
+HTTP/1.1 201 Created
+content-type: application/json
+location: /api/gorevler/3
+
+{"id":3,"baslik":"Yedi günlük seri","aciklama":"","xp":100,"zorluk":"orta","aktif":true}
+
+
+$ curl -s -i -X PATCH http://localhost:3000/api/gorevler/3 -H 'Content-Type: application/json' -H 'x-api-anahtari: gizli-anahtar-123' -d '{"aktif":false}'
+HTTP/1.1 200 OK
+content-type: application/json
+
+{"id":3,"baslik":"Yedi günlük seri","aciklama":"","xp":100,"zorluk":"orta","aktif":false}
+
+
+$ curl -s -i http://localhost:3000/api/gorevler/99
+HTTP/1.1 404 Not Found
+content-type: application/json
+
+{"hata":{"mesaj":"Görev bulunamadı"}}
+
+
+## Teslim: POST /api/gorevler/[id]/tamamla
+
+$ curl -s -i -X POST http://localhost:3000/api/gorevler/2/tamamla -H 'Content-Type: application/json' -H 'x-api-anahtari: gizli-anahtar-123' -d '{"oyuncu":"ayse"}'
+HTTP/1.1 200 OK
+content-type: application/json
+
+{"oyuncu":"ayse","kazanilanXp":50}
+
+
+$ curl -s -i -X POST http://localhost:3000/api/gorevler/2/tamamla -H 'Content-Type: application/json' -H 'x-api-anahtari: gizli-anahtar-123' -d '{"oyuncu":"ayse","xp":9999}'
+HTTP/1.1 200 OK
+content-type: application/json
+
+{"oyuncu":"ayse","kazanilanXp":50}
+
+
+$ curl -s -i -X POST http://localhost:3000/api/gorevler/2/tamamla -H 'Content-Type: application/json' -H 'x-api-anahtari: gizli-anahtar-123' -d '{"oyuncu":"   "}'
+HTTP/1.1 400 Bad Request
+content-type: application/json
+
+{"hata":{"mesaj":"Geçersiz girdi","ayrinti":{"oyuncu":["Oyuncu adı boş olamaz"]}}}
+
+
+$ curl -s -i -X POST http://localhost:3000/api/gorevler/99/tamamla -H 'Content-Type: application/json' -H 'x-api-anahtari: gizli-anahtar-123' -d '{"oyuncu":"ayse"}'
+HTTP/1.1 404 Not Found
+content-type: application/json
+
+{"hata":{"mesaj":"Görev bulunamadı"}}
+
+
+$ curl -s -i -X POST http://localhost:3000/api/gorevler/3/tamamla -H 'Content-Type: application/json' -H 'x-api-anahtari: gizli-anahtar-123' -d '{"oyuncu":"ayse"}'
+HTTP/1.1 409 Conflict
+content-type: application/json
+
+{"hata":{"mesaj":"Pasif bir görev tamamlanamaz"}}
+
+
+$ curl -s -i -X POST http://localhost:3000/api/gorevler/2/tamamla -H 'Content-Type: application/json' -d '{"oyuncu":"ayse"}'
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+
+{"hata":{"mesaj":"Geçerli bir API anahtarı gerekli"}}
+
+
+## Silme
+
+$ curl -s -i -X DELETE http://localhost:3000/api/gorevler/3 -H 'x-api-anahtari: gizli-anahtar-123'
+HTTP/1.1 204 No Content
+vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch
+
+
+
+$ curl -s -i -X DELETE http://localhost:3000/api/gorevler/3 -H 'x-api-anahtari: gizli-anahtar-123'
+HTTP/1.1 404 Not Found
+content-type: application/json
+
+{"hata":{"mesaj":"Görev bulunamadı"}}
+
+
+## Ek kontroller
+
+$ curl -s -i "http://localhost:3000/api/gorevler?zorluk=epik"
+HTTP/1.1 400 Bad Request
+content-type: application/json
+
+{"hata":{"mesaj":"Geçersiz girdi","ayrinti":{"zorluk":["Zorluk kolay, orta veya zor olmalı"]}}}
+
+
+$ curl -s -i http://localhost:3000/api/gorevler/abc
+HTTP/1.1 400 Bad Request
+content-type: application/json
+
+{"hata":{"mesaj":"Geçersiz id"}}
+
+
+$ curl -s -i -X POST http://localhost:3000/api/gorevler -H 'Content-Type: application/json' -H 'x-api-anahtari: gizli-anahtar-123' -d '{bozuk json'
+HTTP/1.1 400 Bad Request
+content-type: application/json
+
+{"hata":{"mesaj":"İstek gövdesi geçerli JSON olmalı"}}
+
+
