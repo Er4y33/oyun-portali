@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { oyunEkle, oyunlariGetir } from "@/lib/oyunlar";
+import { yetkiKontrol } from "@/lib/api";
 
 /**
  * Route Handler: /api/oyunlar
@@ -16,7 +17,11 @@ export async function GET(request: NextRequest) {
 }
 
 // POST /api/oyunlar  gövde: { "ad": "...", "tur": "...", "aciklama": "..." }
+// 12. hafta: 11. haftadaki API anahtarı kaldırıldı; oyun eklemek artık yöneticiye açık (giriş yok → 401, oyuncu → 403)
 export async function POST(request: Request) {
+  const yetki = await yetkiKontrol("yonetici");
+  if ("yanit" in yetki) return yetki.yanit;
+
   let govde: Record<string, unknown>;
   try {
     govde = await request.json();

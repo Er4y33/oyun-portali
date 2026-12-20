@@ -1,27 +1,29 @@
 import { gorevGetir } from "@/lib/gorevler";
-import { TamamlaSemasi } from "@/lib/semalar";
-import { dogrulamaHatasi, govdeOku, hata, idOku } from "@/lib/api";
+import { tamamlamaKaydet } from "@/lib/tamamlamalar";
+import { hata, idOku, yetkiKontrol } from "@/lib/api";
 
 /**
- * Teslim (11. hafta): POST /api/gorevler/[id]/tamamla, gövde { "oyuncu": "ayse" }
- * CRUD'a sığmayan bir eylem olduğu için görevin alt kaynağı olarak modellendi (fiil adreste değil, görevin altında).
- * - Gövde Zod ile doğrulanır: oyuncu adı boş olamaz → 400
- * - Görev yoksa 404, görev pasifse 409 (işlem mevcut durumla çelişiyor)
- * - Başarılıysa 200 { oyuncu, kazanilanXp }. XP'yi istemci değil görevin kaydı belirler: gövdede xp gönderilse bile dikkate alınmaz.
+ * POST /api/gorevler/[id]/tamamla (11. hafta teslimi, 12. hafta ödeviyle oturuma bağlandı)
+ * - Yalnızca giriş yapmış kullanıcıya açık (rol şartı yok): giriş yoksa 401.
+ * - Oyuncu artık gövdeden değil oturumdan gelir. 11. haftada gövdedeki { "oyuncu": "ayse" } herkesin başkası adına
+ *   görev tamamlamasına izin veriyordu; şimdi kimse başkası adına puan kazanamaz. Gövde gönderilse bile okunmaz.
+ * - Görev yoksa 404, pasifse 409, bu kullanıcı zaten tamamladıysa 409. Başka bir kullanıcı aynı görevi tamamlayabilir.
+ * - XP miktarını istemci değil görevin kaydı belirler.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const yetki = await yetkiKontrol();
+  if ("yanit" in yetki) return yetki.yanit;
+  const { kullanici } = yetki;
+
   const id = idOku((await params).id);
   if (id === null) return hata(400, "Geçersiz id");
-
-  const govde = await govdeOku(request);
-  if (govde === undefined) return hata(400, "İstek gövdesi geçerli JSON olmalı");
-
-  const sonuc = TamamlaSemasi.safeParse(govde);
-  if (!sonuc.success) return dogrulamaHatasi(sonuc.error);
 
   const gorev = await gorevGetir(id);
   if (!gorev) return hata(404, "Görev bulunamadı");
   if (!gorev.aktif) return hata(409, "Pasif bir görev tamamlanamaz");
 
-  return Response.json({ oyuncu: sonuc.data.oyuncu, kazanilanXp: gorev.xp });
+  const yeni = await tamamlamaKaydet({ kullaniciId: kullanici.id, gorevId: gorev.id, baslik: gorev.baslik, xp: gorev.xp });
+  if (!yeni) return hata(409, "Bu görevi zaten tamamladın");
+
+  return Response.json({ oyuncu: kullanici.ad, kazanilanXp: gorev.xp });
 }

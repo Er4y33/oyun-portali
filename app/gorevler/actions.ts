@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { gorevOlustur } from "@/lib/gorevler";
 import { GorevOlusturSemasi } from "@/lib/semalar";
+import { mevcutKullanici } from "@/lib/dal";
 
 /**
  * Server Action (11. hafta): useActionState ile kullanıldığı için ilk parametre önceki durum, ikincisi form verisi.
@@ -15,9 +16,14 @@ import { GorevOlusturSemasi } from "@/lib/semalar";
 export type FormDurumu = {
   hatalar?: Partial<Record<string, string[]>>;
   degerler?: Record<string, string>;
+  mesaj?: string; // 12. hafta: alana bağlı olmayan hata (yetki yok)
 };
 
 export async function gorevEkle(_onceki: FormDurumu, formData: FormData): Promise<FormDurumu> {
+  // 12. hafta: form yalnızca yöneticiye gösterilse de kontrol burada yapılır (Server Action dışarıdan çağrılabilir)
+  const kullanici = await mevcutKullanici();
+  if (kullanici?.rol !== "yonetici") return { mesaj: "Bu işlem için yönetici olmalısınız." };
+
   const ham = {
     baslik: String(formData.get("baslik") ?? ""),
     aciklama: String(formData.get("aciklama") ?? ""),

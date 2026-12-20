@@ -106,6 +106,46 @@ Web Programlama dersi haftalık uygulamaları.
     -d '{"oyuncu":"ayse"}'   # 200 {"oyuncu":"ayse","kazanilanXp":50}
   ```
 
+- **12. Hafta:** Kimlik doğrulama ve yetkilendirme: kayıt, giriş, oturum, oyuncu ve yönetici rolleri
+  > 11. haftanın bölümü o haftanın hâliyle duruyor. 12. haftadan itibaren API anahtarı (`x-api-anahtari`) kalktı; yerini oturum ve rol aldı.
+  - `lib/parola.ts`: scrypt (Node.js `crypto`) ile tuzlu parola hash'i (`tuz:hash`), `timingSafeEqual` ile karşılaştırma
+  - `lib/oturum.ts`: `jose` ile HS256 imzalı JWT; çerez `httpOnly`, `secure` (canlıda), `sameSite: "lax"`, 7 gün. Çerezde yalnızca `kullaniciId` ve `rol` var
+  - `lib/kullanicilar.ts`: kullanıcı deposu (bellekte, `globalThis`); `YONETICI_EPOSTA` ile kayıt olan yönetici olur. Bonus için `rolDegistir`
+  - `lib/dal.ts`: veri erişim katmanı. `mevcutKullanici` (rolü **çerezden değil kayıttan** okur, yalnızca `id`, `ad`, `rol` döndürür), `girisGerekli`, `kimlikDogrula`
+  - `lib/api.ts` → `yetkiKontrol(rol?)`: giriş yoksa 401, rol yetmiyorsa 403
+  - `lib/semalar.ts` → `KayitSemasi` (ad 2–30, e-posta küçük harfe çevrilir, parola ≥ 8 + harf + rakam), `GirisSemasi`, `RolSemasi`
+  - `app/hesap/actions.ts` + `HesapFormu.tsx`: kayıt, giriş, çıkış Server Action'ları (`useActionState`); parola forma geri gönderilmez, girişte hangi alanın yanlış olduğu söylenmez
+  - `app/giris`, `app/kayit`, `app/profil` sayfaları. Profil ve `/gorevler/yeni` oturum okuduğu için `<Suspense>` içinde (`cacheComponents` açık)
+  - Görev ekleme, güncelleme, silme yalnızca yönetici: `POST/PATCH/DELETE /api/gorevler` (`yetkiKontrol("yonetici")`), `gorevEkle` Server Action'ı ve `/gorevler/yeni` sayfası
+  - `app/api/oturum/route.ts`: `GET` (kim giriş yapmış), `POST` (JSON ile giriş, çerez verir), `DELETE` (çıkış). Oyun istemcisi ya da mobil uygulama için
+  - `proxy.ts`: **iyimser** ön kontrol. Yalnızca çerez imzasına bakar (`/profil`, `/gorevler/yeni`); asıl karar DAL'da. Proxy silinse de uygulama güvenli kalır
+  - **Ödev:**
+
+    | İstenen | Bizde |
+    |---|---|
+    | `tamamla` yalnızca giriş yapmışa açık, yoksa 401 | `yetkiKontrol()` (rol şartı yok) |
+    | Aynı kullanıcı aynı görevi ikinci kez → 409, başka kullanıcı tamamlayabilir | `lib/tamamlamalar.ts`: kayıtlar kullanıcı başına tutulur. Veritabanında karşılığı `(kullanici_id, gorev_id)` bileşik anahtarlı ara tablo (9. hafta) |
+    | Profilde tamamlanan görevler ve toplam XP | `/profil` → "Tamamladığın görevler · 60 XP" ve liste |
+    | **Bonus:** `PATCH /api/kullanicilar/[id]` ile rol değiştirme | Yalnızca yönetici. Ayşe'nin eski çerezinde `rol: oyuncu` yazarken yönetici yapılınca hemen görev ekleyebildi (201); rol geri alınınca aynı çerezle 403 aldı (`curl-ciktilari.txt`, Bonus bölümü) |
+
+  - curl çıktıları: `docs/hafta-12/curl-ciktilari.txt` (21 istek: 200, 201, 204, 400, 401, 403, 404, 409)
+  - **Ders notundan farklar:**
+    - `tamamla` artık gövdedeki `{ "oyuncu": "ayse" }`'yi okumuyor; oyuncu oturumdan geliyor. Gövdedeki ad herkesin başkası adına puan kazanmasına izin verirdi. 11. haftanın `TamamlaSemasi` kaldırıldı
+    - `lib/oturum.ts`: `OTURUM_ANAHTARI` tanımlı değilse ya da 32 karakterden kısaysa uygulama açıkça hata verir. Ders notundaki kodda anahtar yoksa `TextEncoder().encode(undefined)` boş bir anahtar üretiyordu
+    - `YONETICI_EPOSTA` küçük harfle karşılaştırılır (kayıtta e-posta küçük harfe çevrildiği için)
+    - 7. haftanın `POST /api/oyunlar` ucu ve oyun ekleme Server Action'ı da yöneticiye kapatıldı. Proxy'deki API anahtarı kalkınca herkese açık kalacaktı
+    - Bonus uçta yönetici kendi yöneticiliğini kaldıramaz (409): uygulama yöneticisiz kalmasın
+    - Ders notundaki curl örneğindeki `{"baslik":"Boss yen","xp":100}` gövdesinde `zorluk` yok; 11. haftanın şemasında zorluk zorunlu olduğu için yönetici bile 400 alır. Çıktıda iki hâli de var
+
+  **Denemek için:** proje köküne `.env.local` dosyası açın (Git'e girmez):
+
+  ```bash
+  OTURUM_ANAHTARI=   # openssl rand -base64 32 çıktısı
+  YONETICI_EPOSTA=hoca@ornek.edu.tr
+  ```
+
+  Sunucuyu yeniden başlatın, `/kayit`'ta bu e-postayla kayıt olun (yönetici), sonra başka bir e-postayla (oyuncu). Veriler bellekte olduğu için sunucu yeniden başlayınca hesaplar silinir.
+
 > **Not:** 4. ve 5. haftanın ders notları depoya eklenmedi. 6. haftanın ihtiyaç duyduğu tema context'i (4. hafta konusu) ve `/oyunlar` sayfası (5. hafta konusu) bu haftada eklendi.
 
 ## Çalıştırma
@@ -115,7 +155,7 @@ npm install
 npm run dev
 ```
 
-Tarayıcıda `http://localhost:3000` adresini açın.
+Tarayıcıda `http://localhost:3000` adresini açın. 12. haftadan itibaren `.env.local` gerekir (`OTURUM_ANAHTARI`, `YONETICI_EPOSTA`; 12. Hafta bölümüne bakın).
 
 ## Dönem Projesi
 

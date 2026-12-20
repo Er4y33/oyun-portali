@@ -1,24 +1,26 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { dogrula } from "@/lib/oturum";
 
 /**
- * Proxy (11. hafta; Next.js 16'da middleware'in yeni adı). İstek sayfaya veya Route Handler'a ulaşmadan önce çalışır.
- * /api altındaki yazma isteklerinde (POST, PATCH, DELETE) API anahtarı ister; okuma (GET) herkese açık kalır.
- * Anahtar koda yazılmaz, .env.local'daki API_ANAHTARI'ndan okunur. Server Action'lar /api altında olmadığı için etkilenmez.
- * Proxy yalnızca hızlı ön kontrol içindir; "bu oyuncu bu görevi silebilir mi?" gibi kararlar 12. haftada uçların içinde verilecek.
+ * Proxy (12. hafta): iyimser ön kontrol. Yalnızca çerezin imzasına ve içindeki role bakar, veritabanına gitmez.
+ * Asıl kontrol sayfada (girisGerekli), Server Action'da ve Route Handler'da (yetkiKontrol) tekrar yapılır:
+ * proxy kullanıcıyı nazikçe yönlendirir, DAL kapıyı kilitler. Proxy silinse bile uygulama güvenli kalır.
+ *
+ * 11. haftadaki "/api altında yazma isteğine API anahtarı" kontrolü kaldırıldı; yerini oturum ve rol aldı
+ * (POST/PATCH/DELETE /api/gorevler ve POST /api/oyunlar artık yetkiKontrol("yonetici") ile korunuyor).
  */
-export function proxy(request: NextRequest) {
-  const yazmaIstegi = request.method !== "GET";
-  const anahtar = request.headers.get("x-api-anahtari");
-  const beklenen = process.env.API_ANAHTARI;
+export async function proxy(request: NextRequest) {
+  const oturum = await dogrula(request.cookies.get("oturum")?.value);
 
-  // Ders notundan fark: .env.local'da API_ANAHTARI tanımlı değilse undefined !== undefined yanlış olur ve
-  // anahtarsız istek geçerdi. Bu yüzden anahtar tanımlı değilse yazma istekleri de reddedilir.
-  if (yazmaIstegi && (!beklenen || anahtar !== beklenen)) {
-    return NextResponse.json({ hata: { mesaj: "Geçerli bir API anahtarı gerekli" } }, { status: 401 });
+  if (!oturum) {
+    return NextResponse.redirect(new URL("/giris", request.nextUrl));
+  }
+  if (request.nextUrl.pathname.startsWith("/gorevler/yeni") && oturum.rol !== "yonetici") {
+    return NextResponse.redirect(new URL("/gorevler", request.nextUrl));
   }
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: "/api/:path*",
+  matcher: ["/profil", "/gorevler/yeni"],
 };
