@@ -23,10 +23,12 @@ export async function govdeOku(request: Request): Promise<unknown> {
   }
 }
 
-// "2" → 2; "abc", "0", "-1", "1.5" → null
+const EN_BUYUK_ID = 2_147_483_647; // PostgreSQL INTEGER sınırı: daha büyüğü sorguda hata (500) olurdu
+
+// "2" → 2; "abc", "0", "-1", "1.5", "99999999999" → null
 export function idOku(deger: string) {
   const id = Number(deger);
-  return Number.isInteger(id) && id > 0 ? id : null;
+  return Number.isInteger(id) && id > 0 && id <= EN_BUYUK_ID ? id : null;
 }
 
 // Route Handler'lar için yetki kontrolü (12. hafta): 401 (giriş yok) ya da 403 (yetki yok) yanıtı, ya da kullanıcı.
