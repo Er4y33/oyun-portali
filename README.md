@@ -146,6 +146,57 @@ Web Programlama dersi haftalık uygulamaları.
 
   Sunucuyu yeniden başlatın, `/kayit`'ta bu e-postayla kayıt olun (yönetici), sonra başka bir e-postayla (oyuncu). Veriler bellekte olduğu için sunucu yeniden başlayınca hesaplar silinir.
 
+- **13. Hafta:** Full-stack entegrasyon ve güvenlik: PostgreSQL, yönetim paneli, liderlik tablosu
+  > 12. haftanın bölümü o haftanın hâliyle duruyor. 13. haftadan itibaren kullanıcı, görev ve tamamlama verileri bellekte değil PostgreSQL'de; sunucu yeniden başlayınca silinmez.
+  - **Bellekten PostgreSQL'e**
+    - `db/sema.sql`: `kullanicilar`, `gorevler`, `tamamlamalar` tabloları ve iki örnek görev
+    - `lib/db.ts`: bağlantı havuzu, tek sorgu için `sorgu`, transaction için `islem`. Kullanıcıdan gelen her değer `$1`, `$2` ile ayrı gönderilir
+    - `lib/env.ts`: ortam değişkenleri açılışta Zod ile doğrulanır; `.env.example` hangi değişkenlerin gerektiğini gösterir
+    - `lib/gorevler.ts` ve `lib/kullanicilar.ts`: fonksiyonların adları aynı kaldı, içleri SQL oldu. `lib/tamamlamalar.ts` yerine `lib/tamamlama.ts` geldi
+  - **Ders uygulaması**
+    - `/yonetim`: özet sayılar, görev tablosu (düzenle, aktif/pasif yap, sil); `/yonetim/gorevler/[id]`: düzenleme; `/yonetim/kullanicilar`: toplam XP ve rol değiştirme. Yetki düzende, her sayfada ve her eylemde kontrol edilir
+    - `app/gorevler/TamamlaDugmesi.tsx`: form yalnızca görev id'sini gönderir; oyuncu oturumdan, XP veritabanından gelir
+    - `lib/sinir.ts`: bir e-posta için 15 dakikada 5 hatalı denemeden sonra giriş durur (API'de 429, formda mesaj)
+    - `loading.tsx` (`/gorevler`, `/yonetim`) ve `error.tsx` (kök, `/yonetim`): hata ekranı yalnızca hata kodunu gösterir, ayrıntı sunucu günlüğünde kalır
+  - **Ödev:**
+
+    | İstenen | Bizde |
+    |---|---|
+    | `/liderlik`: toplam XP'ye göre ilk 10, tek `SELECT` | `lib/tamamlama.ts` → `liderlikTablosu` (`JOIN`, `GROUP BY`, `ORDER BY`, `LIMIT`). Puan eşitse o puana önce ulaşan üstte. E-posta seçilmez |
+    | Silme onayı, `confirm()` yok | `app/yonetim/SilDugmesi.tsx`: `useState` ile "Emin misin?" → "Evet, sil" / "Vazgeç" |
+    | Son 24 saatte en fazla 5 görev, `gorevTamamla` içinde | Sınır aşılırsa API 429, düğmede açıklama. Aynı anda gelen istekler de sınırı aşamaz (aşağıda) |
+
+  - **Günlük sınır neden transaction ve kilit istiyor?** Aynı görevin iki kez yazılmasını birincil anahtar engeller, ama "en fazla 5 satır" kuralını bir kısıt koruyamaz: aynı anda gelen istekler hepsi "4 görev var" görüp geçebilir. `gorevTamamla` önce oyuncunun satırını `SELECT … FOR UPDATE` ile kilitler, sonra sayar, sonra ekler; aynı oyuncunun istekleri sıraya girer. 20 farklı görev aynı anda gönderilerek denendi (her yöntem 20 tur, sınır 5):
+
+    | Yöntem | Yazılan görev |
+    |---|---|
+    | Tek sorguda `count(*) < 5` | 9–14 |
+    | Aynı sorguya `FOR UPDATE` eklemek | 9–14 (sayım, kilit beklenmeden önceki veriyi görüyor) |
+    | Transaction: kilitle → say → ekle | her turda 5 |
+
+  - curl çıktıları: `docs/hafta-13/curl-ciktilari.txt` (11 ve 12. hafta davranışları, SQL injection denemesi, günlük sınır, çift tıklama, giriş sınırı, proxy)
+  - Ekran görüntüleri: `docs/hafta-13/`
+  - **Ders notundan farklar:**
+    - `gorevTamamla` pasif görevi olmayan görevden ayırır; 12. haftadaki 404 ve 409 yanıtları böylece korunur
+    - `sema.sql` tekrar çalıştırılabilir: örnek görevleri yalnızca tablo boşsa ekler. Windows'ta `psql` Türkçe harfleri bozmasın diye dosyanın başında `SET client_encoding TO 'UTF8'` var
+    - `lib/db.ts`: veritabanı durunca boştaki bağlantıların `error` olayı dinlenir; dinlenmezse Node.js süreci kapanır
+    - Hatalı deneme, parola denetlenmeden önce sayılır: aynı anda gönderilen denemeler 5 sınırını aşamaz. Giriş başarılıysa sayaç sıfırlanır
+    - `error.tsx`, nottaki `reset` yerine Next.js 16.4'ün belgesindeki `retry`'ı kullanır; veriyi yeniden ister
+    - `cacheComponents` açık olduğu için yönetim düzeninde oturum okuyan kısım `<Suspense>` içinde. Düzen ve sayfa ayrı çizildiği için yönetim sayfaları da kendi `yoneticiGerekli()` kontrolünü yapar
+    - "✓ Tamamlandı" yazısı `TamamlaDugmesi` içinde: ayrı olsaydı sayfa yenilenince "+10 XP kazandın!" mesajı da kaybolurdu
+    - `idOku`, PostgreSQL `INTEGER` sınırını aşan id'leri de reddeder (400)
+    - Şemadaki `ON DELETE CASCADE` yüzünden görev silinince ondan kazanılan XP de silinir; onay adımı bunu söyler ve pasif yapmayı önerir
+    - Oyun listesi (`lib/oyunlar.ts`) bellekte kaldı; ders notu yalnızca kullanıcı, görev ve tamamlama verisini taşıyor
+  - **Yapay zekâ kullanımı:** Bu haftanın planı, kodu, testleri ve belgeleri Claude desteğiyle hazırlandı. Plan ve tasarım kararlarının onayı, PostgreSQL kurulumu, commit'ler ve ekran görüntüleri Eray Çocuk'a ait.
+
+  **Denemek için:** PostgreSQL'de `oyun` kullanıcısını ve `gorevdb` veritabanını oluşturun, `.env.example` dosyasını `.env.local` adıyla kopyalayıp kendi değerlerinizi yazın, sonra:
+
+  ```bash
+  npm install
+  psql -h localhost -U oyun -d gorevdb -f db/sema.sql
+  npm run dev
+  ```
+
 > **Not:** 4. ve 5. haftanın ders notları depoya eklenmedi. 6. haftanın ihtiyaç duyduğu tema context'i (4. hafta konusu) ve `/oyunlar` sayfası (5. hafta konusu) bu haftada eklendi.
 
 ## Çalıştırma
@@ -155,7 +206,7 @@ npm install
 npm run dev
 ```
 
-Tarayıcıda `http://localhost:3000` adresini açın. 12. haftadan itibaren `.env.local` gerekir (`OTURUM_ANAHTARI`, `YONETICI_EPOSTA`; 12. Hafta bölümüne bakın).
+Tarayıcıda `http://localhost:3000` adresini açın. 13. haftadan itibaren çalışan bir PostgreSQL ve `.env.local` gerekir (`DATABASE_URL`, `OTURUM_ANAHTARI`, `YONETICI_EPOSTA`; 13. Hafta bölümüne bakın).
 
 ## Dönem Projesi
 

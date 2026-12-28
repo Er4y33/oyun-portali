@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { girisGerekli } from "@/lib/dal";
-import { kullanicininTamamladiklari } from "@/lib/tamamlamalar";
+import { kullanicininTamamladiklari } from "@/lib/tamamlama";
 import { cikisYap } from "../hesap/actions";
 
 /**

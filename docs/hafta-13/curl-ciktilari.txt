@@ -1,0 +1,169 @@
+# 13. Hafta — curl çıktıları (npm run build && npm start, gerçek PostgreSQL)
+# Önce tarayıcıda /kayit ile hesaplar açıldı: hoca@ornek.edu.tr (yönetici), ayse@ornek.com ve mehmet@ornek.com (oyuncu), parola: parola123
+# -c çerezi dosyaya kaydeder, -b sonraki isteklerde gönderir. Set-Cookie satırındaki imzalı değer kısaltıldı.
+
+## Giriş (veriler artık veritabanında: sunucu yeniden başlasa da hesaplar kalır)
+
+$ curl -s -i -c yonetici.txt -X POST http://localhost:3000/api/oturum -H 'Content-Type: application/json' -d '{"eposta":"hoca@ornek.edu.tr","parola":"parola123"}'
+HTTP/1.1 200 OK
+content-type: application/json
+set-cookie: oturum=eyJhbGciOi…(imzalı JWT); Path=/; Expires=Mon, 04 Jan 2027 10:33:08 GMT; Secure; HttpOnly; SameSite=lax
+
+{"id":1,"ad":"Hoca","rol":"yonetici"}
+
+$ curl -s -i -c oyuncu.txt -X POST http://localhost:3000/api/oturum -H 'Content-Type: application/json' -d '{"eposta":"ayse@ornek.com","parola":"parola123"}'
+HTTP/1.1 200 OK
+content-type: application/json
+set-cookie: oturum=eyJhbGciOi…(imzalı JWT); Path=/; Expires=Mon, 04 Jan 2027 10:33:08 GMT; Secure; HttpOnly; SameSite=lax
+
+{"id":2,"ad":"Ayşe","rol":"oyuncu"}
+
+## 11. ve 12. haftada çalışanlar
+
+$ curl -s 'http://localhost:3000/api/gorevler?zorluk=zor&aktif=true'
+[{"id":2,"baslik":"Quiz ustası","aciklama":"Bir quizi hatasız bitir.","xp":50,"zorluk":"zor","aktif":true}]
+
+$ curl -s -i 'http://localhost:3000/api/gorevler?zorluk=imkansiz'
+HTTP/1.1 400 Bad Request
+content-type: application/json
+
+{"hata":{"mesaj":"Geçersiz girdi","ayrinti":{"zorluk":["Zorluk kolay, orta veya zor olmalı"]}}}
+
+$ curl -s -i http://localhost:3000/api/gorevler/999
+HTTP/1.1 404 Not Found
+content-type: application/json
+
+{"hata":{"mesaj":"Görev bulunamadı"}}
+
+$ curl -s -i http://localhost:3000/api/gorevler/abc
+HTTP/1.1 400 Bad Request
+content-type: application/json
+
+{"hata":{"mesaj":"Geçersiz id"}}
+
+$ curl -s -i -X POST http://localhost:3000/api/gorevler -H 'Content-Type: application/json' -d '{"baslik":"Boss yen","xp":100,"zorluk":"zor"}'
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+
+{"hata":{"mesaj":"Giriş yapmanız gerekiyor"}}
+
+$ curl -s -i -b oyuncu.txt -X POST http://localhost:3000/api/gorevler -H 'Content-Type: application/json' -d '{"baslik":"Boss yen","xp":100,"zorluk":"zor"}'
+HTTP/1.1 403 Forbidden
+content-type: application/json
+
+{"hata":{"mesaj":"Bu işlem için yetkiniz yok"}}
+
+$ curl -s -i -b yonetici.txt -X POST http://localhost:3000/api/gorevler -H 'Content-Type: application/json' -d '{"baslik":"Boss yen","xp":100,"zorluk":"zor"}'
+HTTP/1.1 201 Created
+content-type: application/json
+location: /api/gorevler/3
+
+{"id":3,"baslik":"Boss yen","aciklama":"","xp":100,"zorluk":"zor","aktif":true}
+
+$ curl -s -i -b yonetici.txt -X PATCH http://localhost:3000/api/gorevler/3 -H 'Content-Type: application/json' -d '{"aktif":false}'
+HTTP/1.1 200 OK
+content-type: application/json
+
+{"id":3,"baslik":"Boss yen","aciklama":"","xp":100,"zorluk":"zor","aktif":false}
+
+$ curl -s -i -X POST http://localhost:3000/api/gorevler/1/tamamla
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+
+{"hata":{"mesaj":"Giriş yapmanız gerekiyor"}}
+
+$ curl -s -i -b oyuncu.txt -X POST http://localhost:3000/api/gorevler/1/tamamla
+HTTP/1.1 200 OK
+content-type: application/json
+
+{"oyuncu":"Ayşe","kazanilanXp":10}
+
+$ curl -s -i -b oyuncu.txt -X POST http://localhost:3000/api/gorevler/1/tamamla
+HTTP/1.1 409 Conflict
+content-type: application/json
+
+{"hata":{"mesaj":"Bu görevi zaten tamamladın"}}
+
+$ curl -s -i -b oyuncu.txt -X POST http://localhost:3000/api/gorevler/3/tamamla
+HTTP/1.1 409 Conflict
+content-type: application/json
+
+{"hata":{"mesaj":"Pasif bir görev tamamlanamaz"}}
+
+$ curl -s -i -b oyuncu.txt -X POST http://localhost:3000/api/gorevler/999/tamamla
+HTTP/1.1 404 Not Found
+content-type: application/json
+
+{"hata":{"mesaj":"Görev bulunamadı"}}
+
+$ curl -s -i -b yonetici.txt -X DELETE http://localhost:3000/api/gorevler/3
+HTTP/1.1 204 No Content
+
+$ curl -s -i -b yonetici.txt -X PATCH http://localhost:3000/api/kullanicilar/2 -H 'Content-Type: application/json' -d '{"rol":"yonetici"}'
+HTTP/1.1 200 OK
+content-type: application/json
+
+{"id":2,"ad":"Ayşe","rol":"yonetici"}
+
+$ curl -s -i -b yonetici.txt -X PATCH http://localhost:3000/api/kullanicilar/2 -H 'Content-Type: application/json' -d '{"rol":"oyuncu"}'
+HTTP/1.1 200 OK
+content-type: application/json
+
+{"id":2,"ad":"Ayşe","rol":"oyuncu"}
+
+## SQL injection denemesi: değer parametre olarak gittiği için komut değil, yalnızca metin
+
+$ curl -s -b yonetici.txt -X POST http://localhost:3000/api/gorevler -H 'Content-Type: application/json' -d '{"baslik":"x'\''); DROP TABLE gorevler; --","xp":10,"zorluk":"kolay"}'
+{"id":4,"baslik":"x'); DROP TABLE gorevler; --","aciklama":"","xp":10,"zorluk":"kolay","aktif":true}
+
+# Tablo yerinde duruyor, başlık düz metin olarak kaydedildi:
+
+$ curl -s http://localhost:3000/api/gorevler
+[{"id":1,"baslik":"İlk giriş","aciklama":"Platforma ilk kez giriş yap.","xp":10,"zorluk":"kolay","aktif":true},{"id":2,"baslik":"Quiz ustası","aciklama":"Bir quizi hatasız bitir.","xp":50,"zorluk":"zor","aktif":true},{"id":4,"baslik":"x'); DROP TABLE gorevler; --","aciklama":"","xp":10,"zorluk":"kolay","aktif":true}]
+
+## Günlük sınır (ödev 3): 12 yeni görev eklendi, Mehmet 10 farklı görevi AYNI ANDA tamamlamayı deniyor
+
+$ curl -s -o /dev/null -c mehmet.txt -w '%{http_code}' -X POST http://localhost:3000/api/oturum -H 'Content-Type: application/json' -d '{"eposta":"mehmet@ornek.com","parola":"parola123"}'
+200
+
+$ seq 5 14 | xargs -P 10 -I{} curl -s -o /dev/null -w '%{http_code}\n' -b mehmet.txt -X POST http://localhost:3000/api/gorevler/{}/tamamla | sort | uniq -c
+      5 200
+      5 429
+
+$ curl -s -i -b mehmet.txt -X POST http://localhost:3000/api/gorevler/16/tamamla
+HTTP/1.1 429 Too Many Requests
+content-type: application/json
+
+{"hata":{"mesaj":"Son 24 saatte en fazla 5 görev tamamlayabilirsin"}}
+
+## Çift tıklama: Ayşe aynı görevi 10 kez AYNI ANDA gönderiyor, yalnızca biri sayılır
+
+$ seq 10 | xargs -P 10 -I{} curl -s -o /dev/null -w '%{http_code}\n' -b oyuncu.txt -X POST http://localhost:3000/api/gorevler/2/tamamla | sort | uniq -c
+      1 200
+      9 409
+
+## Giriş denemesi sınırı: ilk beş hatalı deneme 401, altıncısı 429
+
+$ for i in 1 2 3 4 5 6; do curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:3000/api/oturum -H 'Content-Type: application/json' -d '{"eposta":"ayse@ornek.com","parola":"yanlis999"}'; done
+401
+401
+401
+401
+401
+429
+
+# Sınır dolunca doğru parola da 15 dakika kabul edilmez:
+
+$ curl -s -i -X POST http://localhost:3000/api/oturum -H 'Content-Type: application/json' -d '{"eposta":"ayse@ornek.com","parola":"parola123"}'
+HTTP/1.1 429 Too Many Requests
+content-type: application/json
+
+{"hata":{"mesaj":"Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin."}}
+
+## Proxy: giriş yapmamış ziyaretçi ve oyuncu panele giremez
+
+$ curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' http://localhost:3000/yonetim
+307 http://localhost:3000/giris
+
+$ curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' -b oyuncu.txt http://localhost:3000/yonetim
+307 http://localhost:3000/gorevler

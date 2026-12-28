@@ -1,6 +1,7 @@
 import "server-only";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { env } from "./env";
 import type { Rol } from "./kullanicilar";
 
 /**
@@ -13,27 +14,17 @@ export type OturumVerisi = { kullaniciId: number; rol: Rol };
 
 const YEDI_GUN = 7 * 24 * 60 * 60 * 1000;
 
-/**
- * Ders notundan fark: OTURUM_ANAHTARI tanımlı değilse new TextEncoder().encode(undefined) boş bir anahtar üretir.
- * Boş ya da kısa anahtarla imzalanan çerez tahmin edilebilir; bu yüzden anahtar yoksa ya da 32 karakterden kısaysa
- * uygulama açıkça hata verir (openssl rand -base64 32 en az 44 karakter üretir).
- */
-function anahtar() {
-  const gizli = process.env.OTURUM_ANAHTARI;
-  if (!gizli || gizli.length < 32) {
-    throw new Error("OTURUM_ANAHTARI .env.local'da tanımlı değil ya da 32 karakterden kısa (openssl rand -base64 32).");
-  }
-  return new TextEncoder().encode(gizli);
-}
+// Anahtarın varlığı ve uzunluğu (en az 32 karakter) lib/env.ts'te, uygulama açılırken doğrulanır (13. hafta)
+const anahtar = new TextEncoder().encode(env.OTURUM_ANAHTARI);
 
 export async function imzala(veri: OturumVerisi) {
-  return new SignJWT(veri).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("7d").sign(anahtar());
+  return new SignJWT(veri).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("7d").sign(anahtar);
 }
 
 export async function dogrula(token: string | undefined): Promise<OturumVerisi | null> {
   if (!token) return null;
   try {
-    const { payload } = await jwtVerify<OturumVerisi>(token, anahtar(), { algorithms: ["HS256"] });
+    const { payload } = await jwtVerify<OturumVerisi>(token, anahtar, { algorithms: ["HS256"] });
     return { kullaniciId: payload.kullaniciId, rol: payload.rol };
   } catch {
     return null; // imza bozuk ya da süresi dolmuş

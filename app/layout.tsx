@@ -24,6 +24,7 @@ export const metadata: Metadata = {
 const MENU = [
   { href: "/", ad: "Ana Sayfa" },
   { href: "/oyunlar", ad: "Oyunlar" },
+  { href: "/liderlik", ad: "Liderlik" },
   { href: "/blog", ad: "Blog" },
   { href: "/hakkinda", ad: "Hakkında" },
 ];
