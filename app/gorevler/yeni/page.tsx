@@ -1,7 +1,7 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
-import { girisGerekli } from "@/lib/dal";
-import GorevFormu from "./GorevFormu";
+import { yoneticiGerekli } from "@/lib/dal";
+import GorevFormu from "../GorevFormu";
+import { gorevEkle } from "../actions";
 
 /**
  * Yeni görev sayfası (12. hafta): yalnızca yönetici. Oyuncu görev listesine geri gönderilir.
@@ -19,7 +19,6 @@ export default function YeniGorevSayfasi() {
 }
 
 async function YoneticiFormu() {
-  const kullanici = await girisGerekli();
-  if (kullanici.rol !== "yonetici") redirect("/gorevler");
-  return <GorevFormu />;
+  await yoneticiGerekli();
+  return <GorevFormu eylem={gorevEkle} dugme="Görevi ekle" />;
 }

@@ -1,17 +1,22 @@
 "use client";
 
 import { useActionState } from "react";
-import { gorevEkle, type FormDurumu } from "../actions";
+import type { FormDurumu } from "./actions";
 
-const baslangic: FormDurumu = {};
+type Props = {
+  eylem: (onceki: FormDurumu, formData: FormData) => Promise<FormDurumu>;
+  baslangic?: Record<string, string>; // düzenlemede görevin mevcut değerleri
+  dugme: string;
+};
 
 /**
- * Yeni görev formu (11. hafta). useActionState üç şey döndürür: güncel durum, forma verilecek eylem ve
+ * Görev formu (11. hafta). 13. haftadan beri "yeni görev" ve "görevi düzenle" aynı formu kullanır; eylem prop olarak gelir.
+ * useActionState üç şey döndürür: güncel durum, forma verilecek eylem ve
  * eylem sürerken true olan "bekliyor" bayrağı. Hata varsa her alanın altında kendi mesajı görünür,
  * yazılanlar defaultValue ile geri yazıldığı için kaybolmaz.
  */
-export default function GorevFormu() {
-  const [durum, formAction, bekliyor] = useActionState(gorevEkle, baslangic);
+export default function GorevFormu({ eylem, baslangic, dugme }: Props) {
+  const [durum, formAction, bekliyor] = useActionState(eylem, { degerler: baslangic });
   const h = durum.hatalar;
   const d = durum.degerler;
 
@@ -42,11 +47,11 @@ export default function GorevFormu() {
         {h?.zorluk && <span className="text-sm text-red-600 dark:text-red-400">{h.zorluk[0]}</span>}
       </label>
       <label className="flex items-center gap-2">
-        <input name="aktif" type="checkbox" defaultChecked /> Aktif
+        <input name="aktif" type="checkbox" defaultChecked={(d?.aktif ?? "on") === "on"} /> Aktif
       </label>
       {durum.mesaj && <p className="text-sm text-red-600 dark:text-red-400">{durum.mesaj}</p>}
       <button disabled={bekliyor} className="bg-blue-600 text-white p-2 rounded disabled:opacity-50">
-        {bekliyor ? "Kaydediliyor…" : "Görevi ekle"}
+        {bekliyor ? "Kaydediliyor…" : dugme}
       </button>
     </form>
   );

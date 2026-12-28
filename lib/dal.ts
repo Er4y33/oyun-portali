@@ -28,6 +28,13 @@ export async function girisGerekli() {
   return kullanici;
 }
 
+// Yönetim sayfaları ve eylemleri için (13. hafta): yönetici değilse görev listesine gönderir
+export async function yoneticiGerekli() {
+  const kullanici = await girisGerekli();
+  if (kullanici.rol !== "yonetici") redirect("/gorevler");
+  return kullanici;
+}
+
 // E-posta ve parolayı denetler; Server Action ve Route Handler ortak kullanır
 export async function kimlikDogrula(eposta: string, parola: string) {
   const kullanici = await kullaniciBulEposta(eposta);
