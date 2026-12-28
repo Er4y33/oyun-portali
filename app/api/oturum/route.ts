@@ -1,6 +1,7 @@
 import { GirisSemasi } from "@/lib/semalar";
 import { kimlikDogrula, mevcutKullanici } from "@/lib/dal";
 import { oturumOlustur, oturumSil } from "@/lib/oturum";
+import { basarisizDeneme, denemeleriSifirla, engelliMi } from "@/lib/sinir";
 import { dogrulamaHatasi, govdeOku, hata } from "@/lib/api";
 
 /**
@@ -23,10 +24,15 @@ export async function POST(request: Request) {
   const sonuc = GirisSemasi.safeParse(govde);
   if (!sonuc.success) return dogrulamaHatasi(sonuc.error);
 
-  const kullanici = await kimlikDogrula(sonuc.data.eposta, sonuc.data.parola);
+  const { eposta, parola } = sonuc.data;
+  if (engelliMi(eposta)) return hata(429, "Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.");
+  basarisizDeneme(eposta); // parola denetlenmeden önce sayılır: aynı anda gönderilen denemeler sınırı aşamaz
+
+  const kullanici = await kimlikDogrula(eposta, parola);
   // Hangisinin yanlış olduğu söylenmez: "bu e-posta kayıtlı değil" demek kayıtlı e-postaları ele verir
   if (!kullanici) return hata(401, "E-posta veya parola hatalı");
 
+  denemeleriSifirla(eposta);
   await oturumOlustur({ kullaniciId: kullanici.id, rol: kullanici.rol });
   return Response.json({ id: kullanici.id, ad: kullanici.ad, rol: kullanici.rol });
 }
